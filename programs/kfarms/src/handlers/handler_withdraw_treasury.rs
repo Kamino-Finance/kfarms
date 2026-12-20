@@ -75,7 +75,7 @@ pub struct WithdrawTreasury<'info> {
         seeds = [BASE_SEED_TREASURY_VAULTS_AUTHORITY, global_config.key().as_ref()],
         bump,
     )]
-    pub treasury_vault_authority: AccountInfo<'info>,
+    pub treasury_vault_authority: UncheckedAccount<'info>,
 
     #[account(mut,
         token::mint = reward_mint,

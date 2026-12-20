@@ -34,5 +34,7 @@ pub struct UpdateSecondDelegatedAuthority<'info> {
     )]
     pub global_config: AccountLoader<'info, GlobalConfig>,
 
-    pub new_second_delegated_authority: AccountInfo<'info>,
+    /// CHECK: Only its address is used: it is stored as the farm's second delegated authority.
+
+    pub new_second_delegated_authority: UncheckedAccount<'info>,
 }

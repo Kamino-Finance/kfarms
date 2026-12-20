@@ -18,6 +18,7 @@ use crate::{
     utils::{
         consts::{BPS_DIV_FACTOR, MAX_REWARDS_TOKENS},
         math::{ten_pow, u64_mul_div},
+        pod::PodU128,
     },
     xmsg, FarmConfigOption, FarmError, FarmState, GlobalConfig, GlobalConfigOption, RewardInfo,
     UserState,
@@ -393,10 +394,10 @@ pub fn initialize_user(
 
     user_state.user_id = user_id;
 
-    user_state.rewards_tally_scaled = [0; MAX_REWARDS_TOKENS];
+    user_state.rewards_tally_scaled = [PodU128::default(); MAX_REWARDS_TOKENS];
     user_state.rewards_issued_unclaimed = [0; MAX_REWARDS_TOKENS];
     user_state.rewards_issued_cumulative = [0; MAX_REWARDS_TOKENS];
-    user_state.active_stake_scaled = 0;
+    user_state.set_active_stake_scaled(0);
     user_state.last_claim_ts = [ts; MAX_REWARDS_TOKENS];
 
     if farm_state.is_delegated() {
@@ -462,11 +463,11 @@ pub fn stake_with_cap_check(
    
    
 
-    if user_state.pending_deposit_stake_scaled != 0 {
+    if user_state.pending_deposit_stake_scaled() != 0 {
         xmsg!(
             "farm_operations::stake BEFORE: pending_user_stake_scaled={}, pending_user_stake_ts={},\
              pending stake will be extended",
-            user_state.pending_deposit_stake_scaled,
+            user_state.pending_deposit_stake_scaled(),
             user_state.pending_deposit_stake_ts
         );
     }
@@ -488,7 +489,7 @@ pub fn stake_with_cap_check(
         let stake_gained = stake_ops::add_active_stake(user_state, farm_state, amount)?;
         xmsg!(
             "farm_operations::stake AFTER: active_user_stake_scaled={}, active_stake_gained={}",
-            user_state.active_stake_scaled,
+            user_state.active_stake_scaled(),
             stake_gained
         );
         update_user_rewards_tally_on_stake_increase(farm_state, user_state, stake_gained)?;
@@ -512,16 +513,16 @@ pub fn set_stake(
    
    
     assert_eq!(
-        farm_state.total_active_stake_scaled,
+        farm_state.total_active_stake_scaled(),
         u128::from(farm_state.total_staked_amount)
     );
-    assert_eq!(farm_state.total_pending_stake_scaled, 0);
+    assert_eq!(farm_state.total_pending_stake_scaled(), 0);
     assert_eq!(farm_state.total_pending_amount, 0);
     assert_eq!(farm_state.deposit_warmup_period, 0);
     assert_eq!(farm_state.withdrawal_cooldown_period, 0);
 
     let current_stake_amount: u64 = user_state
-        .active_stake_scaled
+        .active_stake_scaled()
         .try_into()
         .expect("Delegated farm: active stake don't fit on u64");
 
@@ -559,17 +560,25 @@ pub fn set_stake(
         };
     let diff_u128 = u128::from(diff);
 
-    op_u128(&mut farm_state.total_active_stake_scaled, diff_u128);
+   
+   
+    let mut total_active_stake_scaled = farm_state.total_active_stake_scaled();
+    op_u128(&mut total_active_stake_scaled, diff_u128);
+    farm_state.set_total_active_stake_scaled(total_active_stake_scaled);
     op_u64(&mut farm_state.total_staked_amount, diff);
 
-    op_u128(&mut user_state.active_stake_scaled, diff_u128);
+    let mut active_stake_scaled = user_state.active_stake_scaled();
+    op_u128(&mut active_stake_scaled, diff_u128);
+    user_state.set_active_stake_scaled(active_stake_scaled);
 
    
     for i in 0..farm_state.num_reward_tokens as usize {
-        let reward_tally = &mut user_state.rewards_tally_scaled[i];
         let reward_info = &farm_state.reward_infos[i];
 
-        *reward_tally = reward_info.reward_per_share_scaled * u128::from(new_stake);
+        user_state.set_rewards_tally_scaled(
+            i,
+            reward_info.reward_per_share_scaled() * u128::from(new_stake),
+        );
     }
 
     Ok(())
@@ -630,10 +639,10 @@ pub fn user_refresh_reward(
     xmsg!(
         "farm_operations::user_refresh_reward reward_index {} Global stake {} User stake {} prev_reward_tally {} rpt {}",
         reward_index,
-        farm_state.total_active_stake_scaled,
-        user_state.active_stake_scaled,
-        user_state.rewards_tally_scaled[reward_index],
-        farm_state.reward_infos[reward_index].reward_per_share_scaled,
+        farm_state.total_active_stake_scaled(),
+        user_state.active_stake_scaled(),
+        user_state.rewards_tally_scaled(reward_index),
+        farm_state.reward_infos[reward_index].reward_per_share_scaled(),
     );
 
     let rewards_tally = user_state.get_rewards_tally_decimal(reward_index);
@@ -641,7 +650,8 @@ pub fn user_refresh_reward(
 
     let new_reward_tally: Decimal = if farm_state.is_delegated() {
        
-        reward_per_share * user_state.active_stake_scaled
+       
+        reward_per_share * user_state.active_stake_scaled()
     } else {
         reward_per_share * user_state.get_active_stake_decimal()
     };
@@ -672,7 +682,7 @@ pub fn user_refresh_all_rewards(
     farm_state: &mut FarmState,
     user_state: &mut UserState,
 ) -> Result<()> {
-    if user_state.active_stake_scaled > 0 {
+    if user_state.active_stake_scaled() > 0 {
         for reward_index in 0..farm_state.num_reward_tokens as usize {
             user_refresh_reward(farm_state, user_state, reward_index)?;
         }
@@ -689,7 +699,7 @@ fn user_refresh_stake(
 ) -> Result<()> {
     initialize_reward_ts_if_needed(farm_state, current_ts);
 
-    if user_state.pending_deposit_stake_scaled > 0
+    if user_state.pending_deposit_stake_scaled() > 0
         && current_ts >= user_state.pending_deposit_stake_ts
     {
         let (amount_staked, active_stake_gained) =
@@ -782,7 +792,7 @@ pub fn unstake(
    
 
    
-    if user_state.pending_withdrawal_unstake_scaled > 0 {
+    if user_state.pending_withdrawal_unstake_scaled() > 0 {
         if user_state.pending_withdrawal_unstake_ts <= ts {
             xmsg!("farm_operations::unstake pending withdrawal elapsed already exist but not withdrawn yet");
             return err!(FarmError::PendingWithdrawalNotWithdrawnYet);
@@ -814,10 +824,9 @@ pub fn unstake(
     farm_state.slashed_amount_cumulative += token_amount_penalty;
 
     for i in 0..farm_state.num_reward_tokens as usize {
-        let reward_tally = &mut user_state.rewards_tally_scaled[i];
         let reward_info = &farm_state.reward_infos[i];
 
-        let reward_tally_decimal = Decimal::from_scaled_val(*reward_tally);
+        let reward_tally_decimal = Decimal::from_scaled_val(user_state.rewards_tally_scaled(i));
         let tally_loss = stake_share_to_unstake * reward_info.get_reward_per_share_decimal();
 
        
@@ -831,7 +840,7 @@ pub fn unstake(
         let tally_loss_scaled: u128 = tally_loss.to_scaled_val().unwrap();
         let new_reward_tally_decimal_scaled = reward_tally_scaled.saturating_sub(tally_loss_scaled);
 
-        *reward_tally = new_reward_tally_decimal_scaled;
+        user_state.set_rewards_tally_scaled(i, new_reward_tally_decimal_scaled);
     }
 
     Ok(())
@@ -847,7 +856,7 @@ pub fn withdraw_unstaked_deposits(
         FarmError::UnstakeNotElapsed
     );
     require!(
-        user_state.pending_withdrawal_unstake_scaled > 0,
+        user_state.pending_withdrawal_unstake_scaled() > 0,
         FarmError::NothingToWithdraw
     );
 
@@ -868,7 +877,7 @@ pub fn refresh_global_reward(
         return Ok(());
     }
 
-    if farm_state.total_active_stake_scaled == 0 {
+    if farm_state.total_active_stake_scaled() == 0 {
        
        
         farm_state.reward_infos[reward_index].last_issuance_ts = ts;
@@ -913,7 +922,6 @@ pub fn refresh_global_reward(
                 return Err(FarmError::ScopeOraclePriceTooOld.into());
             } else {
                 xmsg!("Price: {:?}", price);
-                let decimal_adjusted_amt = decimal_adjusted_amt as u128;
                 let px = price.price.value as u128;
                 let factor = ten_pow(price.price.exp as usize) as u128;
                
@@ -974,7 +982,8 @@ pub fn refresh_global_reward(
 
         let added_reward_per_share = if farm_state.is_delegated() {
            
-            Decimal::from(rewards) / farm_state.total_active_stake_scaled
+           
+            Decimal::from(rewards) / farm_state.total_active_stake_scaled()
         } else {
             Decimal::from(rewards) / farm_state.get_total_active_stake_decimal()
         };
@@ -1048,9 +1057,12 @@ fn update_user_rewards_tally_on_stake_increase(
 
         let new_reward_tally: Decimal = rewards_tally + (added_shares * reward_per_share);
 
-        user_state.rewards_tally_scaled[index] = new_reward_tally
-            .to_scaled_val()
-            .map_err(|_| dbg_msg!(FarmError::IntegerOverflow))?;
+        user_state.set_rewards_tally_scaled(
+            index,
+            new_reward_tally
+                .to_scaled_val::<u128>()
+                .map_err(|_| dbg_msg!(FarmError::IntegerOverflow))?,
+        );
 
         xmsg!(
             "farm_operations::update_user_rewards_tally_on_stake_increase reward_index={} new_reward_tally(scaled)={}",

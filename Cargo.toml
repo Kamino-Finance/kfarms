@@ -7,14 +7,22 @@ lto = "thin"
 codegen-units = 1
 overflow-checks = true
 
+# CI's tests and clippy: the dev profile without debug info.
+[profile.ci]
+inherits = "dev"
+debug = false
+incremental = false
+
+# The solanafoundation/solana-verifiable-build version the program is verified with, not the one
+# matching solana-program in Cargo.lock: Agave 4.3.2, as in CI, whose cargo-build-sbf (4.4.0,
+# platform-tools v1.57) builds SBPF v3 by default. solana-verify has no image for it yet, so
+# scripts/verify-build.sh, publish_farms.py and the release steps pass the image by digest.
+[workspace.metadata.cli]
+solana = "4.3.2"
+
 [workspace.dependencies]
-anchor-client = "0.29.0"
-anchor-lang = "0.29.0"
-anchor-spl = { version = "0.29.0", features = ["dex", "token", "token_2022", "metadata"] }
-
-solana-sdk = "1.17.18"
-
-spl-token = { version = "4.0.0", features = ["no-entrypoint"] }
-spl-associated-token-account = "2.3.0"
+anchor-lang = { version = "1.2.2", default-features = false, features = ["solana-v4"] }
+anchor-spl = { version = "1.2.2", default-features = false, features = ["solana-v4", "token", "token_2022", "token_2022_extensions", "associated_token"] }
 
 decimal-wad = "0.1.9"
+

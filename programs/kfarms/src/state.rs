@@ -10,6 +10,7 @@ use crate::{
     utils::{
         consts::{self, MAX_REWARDS_TOKENS, REWARD_CURVE_POINTS},
         math::ten_pow,
+        pod::{pod_u128_accessors, PodU128},
     },
     xmsg, FarmError,
 };
@@ -31,7 +32,7 @@ pub struct GlobalConfig {
 
     pub pending_global_admin: Pubkey,
 
-    pub _padding1: [u128; 126],
+    pub _padding1: [PodU128; 126],
 }
 
 impl Default for GlobalConfig {
@@ -43,7 +44,7 @@ impl Default for GlobalConfig {
             treasury_vaults_authority_bump: 0,
             treasury_fee_bps: 0,
             pending_global_admin: Pubkey::default(),
-            _padding1: [0; 126],
+            _padding1: [PodU128::default(); 126],
         }
     }
 }
@@ -51,6 +52,7 @@ impl Default for GlobalConfig {
 #[derive(
     AnchorSerialize, AnchorDeserialize, TryFromPrimitive, PartialEq, Eq, Clone, Copy, Debug,
 )]
+#[borsh(use_discriminant = false)]
 #[repr(u8)]
 pub enum GlobalConfigOption {
     SetPendingGlobalAdmin = 0,
@@ -117,10 +119,11 @@ pub struct FarmState {
     pub withdrawal_cooldown_period: u32,
 
 
-    pub total_active_stake_scaled: u128,
+   
+    pub total_active_stake_scaled: PodU128,
 
 
-    pub total_pending_stake_scaled: u128,
+    pub total_pending_stake_scaled: PodU128,
 
 
     pub total_pending_amount: u64,
@@ -153,21 +156,28 @@ pub struct FarmState {
     pub _padding: [u64; 74],
 }
 
+
+
+pod_u128_accessors!(FarmState {
+    total_active_stake_scaled / set_total_active_stake_scaled,
+    total_pending_stake_scaled / set_total_pending_stake_scaled,
+});
+
 impl FarmState {
     pub fn get_total_active_stake_decimal(&self) -> Decimal {
-        Decimal::from_scaled_val(self.total_active_stake_scaled)
+        Decimal::from_scaled_val(self.total_active_stake_scaled())
     }
 
     pub fn get_total_pending_stake_decimal(&self) -> Decimal {
-        Decimal::from_scaled_val(self.total_pending_stake_scaled)
+        Decimal::from_scaled_val(self.total_pending_stake_scaled())
     }
 
     pub fn set_total_active_stake_decimal(&mut self, value: Decimal) {
-        self.total_active_stake_scaled = value.to_scaled_val().unwrap();
+        self.set_total_active_stake_scaled(value.to_scaled_val().unwrap());
     }
 
     pub fn set_total_pending_stake_decimal(&mut self, value: Decimal) {
-        self.total_pending_stake_scaled = value.to_scaled_val().unwrap();
+        self.set_total_pending_stake_scaled(value.to_scaled_val().unwrap());
     }
 
     pub fn is_delegated(&self) -> bool {
@@ -223,6 +233,11 @@ impl FarmState {
     }
 }
 
+
+
+
+
+#[cfg(not(target_os = "solana"))]
 impl Default for FarmState {
     fn default() -> FarmState {
         FarmState {
@@ -258,8 +273,8 @@ impl Default for FarmState {
             deposit_warmup_period: 0,
             withdrawal_cooldown_period: 0,
 
-            total_active_stake_scaled: Decimal::zero().to_scaled_val().unwrap(),
-            total_pending_stake_scaled: Decimal::zero().to_scaled_val().unwrap(),
+            total_active_stake_scaled: Decimal::zero().to_scaled_val::<u128>().unwrap().into(),
+            total_pending_stake_scaled: Decimal::zero().to_scaled_val::<u128>().unwrap().into(),
             total_pending_amount: 0,
 
             slashed_amount_current: 0,
@@ -506,25 +521,25 @@ pub struct UserState {
 
 
 
-    pub rewards_tally_scaled: [u128; MAX_REWARDS_TOKENS],
+    pub rewards_tally_scaled: [PodU128; MAX_REWARDS_TOKENS],
 
     pub rewards_issued_unclaimed: [u64; MAX_REWARDS_TOKENS],
     pub last_claim_ts: [u64; MAX_REWARDS_TOKENS],
 
 
 
-    pub active_stake_scaled: u128,
+    pub active_stake_scaled: PodU128,
 
 
 
-    pub pending_deposit_stake_scaled: u128,
+    pub pending_deposit_stake_scaled: PodU128,
 
 
     pub pending_deposit_stake_ts: u64,
 
 
 
-    pub pending_withdrawal_unstake_scaled: u128,
+    pub pending_withdrawal_unstake_scaled: PodU128,
 
     pub pending_withdrawal_unstake_ts: u64,
 
@@ -543,37 +558,54 @@ pub struct UserState {
     pub _padding_1: [u64; 40],
 }
 
+
+
+pod_u128_accessors!(UserState {
+    active_stake_scaled / set_active_stake_scaled,
+    pending_deposit_stake_scaled / set_pending_deposit_stake_scaled,
+    pending_withdrawal_unstake_scaled / set_pending_withdrawal_unstake_scaled,
+});
+
 impl UserState {
+   
+    pub fn rewards_tally_scaled(&self, index: usize) -> u128 {
+        u128::from(self.rewards_tally_scaled[index])
+    }
+
+    pub fn set_rewards_tally_scaled(&mut self, index: usize, value: u128) {
+        self.rewards_tally_scaled[index] = PodU128::from(value);
+    }
+
     pub fn get_active_stake_decimal(&self) -> Decimal {
-        Decimal::from_scaled_val(self.active_stake_scaled)
+        Decimal::from_scaled_val(self.active_stake_scaled())
     }
 
     pub fn get_pending_deposit_stake_decimal(&self) -> Decimal {
-        Decimal::from_scaled_val(self.pending_deposit_stake_scaled)
+        Decimal::from_scaled_val(self.pending_deposit_stake_scaled())
     }
 
     pub fn get_pending_withdrawal_unstake_decimal(&self) -> Decimal {
-        Decimal::from_scaled_val(self.pending_withdrawal_unstake_scaled)
+        Decimal::from_scaled_val(self.pending_withdrawal_unstake_scaled())
     }
 
     pub fn get_rewards_tally_decimal(&self, index: usize) -> Decimal {
-        Decimal::from_scaled_val(self.rewards_tally_scaled[index])
+        Decimal::from_scaled_val(self.rewards_tally_scaled(index))
     }
 
     pub fn set_active_stake_decimal(&mut self, value: Decimal) {
-        self.active_stake_scaled = value.to_scaled_val().unwrap();
+        self.set_active_stake_scaled(value.to_scaled_val().unwrap());
     }
 
     pub fn set_pending_deposit_stake_decimal(&mut self, value: Decimal) {
-        self.pending_deposit_stake_scaled = value.to_scaled_val().unwrap();
+        self.set_pending_deposit_stake_scaled(value.to_scaled_val().unwrap());
     }
 
     pub fn set_pending_withdrawal_unstake_decimal(&mut self, value: Decimal) {
-        self.pending_withdrawal_unstake_scaled = value.to_scaled_val().unwrap();
+        self.set_pending_withdrawal_unstake_scaled(value.to_scaled_val().unwrap());
     }
 
     pub fn set_rewards_tally_decimal(&mut self, index: usize, value: Decimal) {
-        self.rewards_tally_scaled[index] = value.to_scaled_val().unwrap();
+        self.set_rewards_tally_scaled(index, value.to_scaled_val().unwrap());
     }
 }
 
@@ -587,14 +619,17 @@ impl Default for UserState {
             is_farm_delegated: false as u8,
             _padding_0: Default::default(),
 
-            rewards_tally_scaled: [0; MAX_REWARDS_TOKENS],
+            rewards_tally_scaled: [PodU128::default(); MAX_REWARDS_TOKENS],
             rewards_issued_unclaimed: [0; MAX_REWARDS_TOKENS],
             last_claim_ts: [0; MAX_REWARDS_TOKENS],
 
-            active_stake_scaled: Decimal::zero().to_scaled_val().unwrap(),
-            pending_deposit_stake_scaled: Decimal::zero().to_scaled_val().unwrap(),
+            active_stake_scaled: Decimal::zero().to_scaled_val::<u128>().unwrap().into(),
+            pending_deposit_stake_scaled: Decimal::zero().to_scaled_val::<u128>().unwrap().into(),
             pending_deposit_stake_ts: 0,
-            pending_withdrawal_unstake_scaled: Decimal::zero().to_scaled_val().unwrap(),
+            pending_withdrawal_unstake_scaled: Decimal::zero()
+                .to_scaled_val::<u128>()
+                .unwrap()
+                .into(),
             pending_withdrawal_unstake_ts: 0,
             bump: 0,
             delegatee: Pubkey::default(),
@@ -620,7 +655,7 @@ pub struct RewardInfo {
     pub last_issuance_ts: u64,
     pub rewards_issued_unclaimed: u64,
     pub rewards_issued_cumulative: u64,
-    pub reward_per_share_scaled: u128,
+    pub reward_per_share_scaled: PodU128,
     pub placeholder_0: u64,
 
     pub reward_type: u8,
@@ -630,13 +665,17 @@ pub struct RewardInfo {
     pub _padding1: [u64; 20],
 }
 
+pod_u128_accessors!(RewardInfo {
+    reward_per_share_scaled / set_reward_per_share_scaled,
+});
+
 impl RewardInfo {
     pub fn get_reward_per_share_decimal(&self) -> Decimal {
-        Decimal::from_scaled_val(self.reward_per_share_scaled)
+        Decimal::from_scaled_val(self.reward_per_share_scaled())
     }
 
     pub fn set_reward_per_share_decimal(&mut self, value: Decimal) {
-        self.reward_per_share_scaled = value.to_scaled_val().unwrap();
+        self.set_reward_per_share_scaled(value.to_scaled_val().unwrap());
     }
 }
 
@@ -693,6 +732,7 @@ pub enum FarmConfigOption {
 #[derive(
     AnchorSerialize, AnchorDeserialize, TryFromPrimitive, PartialEq, Eq, Clone, Copy, Debug,
 )]
+#[borsh(use_discriminant = false)]
 #[repr(u8)]
 pub enum TimeUnit {
     Seconds = 0,
@@ -702,6 +742,7 @@ pub enum TimeUnit {
 #[derive(
     AnchorSerialize, AnchorDeserialize, TryFromPrimitive, PartialEq, Eq, Clone, Copy, Debug,
 )]
+#[borsh(use_discriminant = false)]
 #[repr(u8)]
 pub enum RewardType {
     Proportional = 0,
@@ -711,6 +752,7 @@ pub enum RewardType {
 #[derive(
     AnchorSerialize, AnchorDeserialize, TryFromPrimitive, PartialEq, Eq, Clone, Copy, Debug,
 )]
+#[borsh(use_discriminant = false)]
 #[repr(u64)]
 pub enum LockingMode {
     None = 0,

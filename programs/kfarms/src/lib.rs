@@ -11,6 +11,8 @@ pub mod utils;
 use anchor_lang::prelude::*;
 use decimal_wad::{decimal::Decimal, error::DecimalError};
 use num_derive::FromPrimitive;
+
+pub use scope;
 use state::*;
 use thiserror::Error;
 
@@ -174,8 +176,11 @@ pub mod farms {
         handler_close_empty_user_state::process(ctx)
     }
 
+   
+   
+    #[cfg(feature = "idl-build")]
     pub fn idl_missing_types(
-        _ctx: Context<UpdateGlobalConfig>,
+        _ctx: Context<IdlMissingTypes>,
         _global_config_option_kind: GlobalConfigOption,
         _farm_config_option_kind: FarmConfigOption,
         _time_unit: TimeUnit,
@@ -438,3 +443,7 @@ impl From<DecimalError> for FarmError {
 
 pub type FarmResult<T> = std::result::Result<T, FarmError>;
 
+
+#[cfg(feature = "idl-build")]
+#[derive(Accounts)]
+pub struct IdlMissingTypes {}

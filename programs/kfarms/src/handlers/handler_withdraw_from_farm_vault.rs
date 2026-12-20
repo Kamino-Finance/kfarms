@@ -74,7 +74,7 @@ pub struct WithdrawFromFarmVault<'info> {
         seeds = [BASE_SEED_FARM_VAULTS_AUTHORITY, farm_state.key().as_ref()],
         bump,
     )]
-    pub farm_vaults_authority: AccountInfo<'info>,
+    pub farm_vaults_authority: UncheckedAccount<'info>,
 
     pub token_program: Program<'info, Token>,
 }

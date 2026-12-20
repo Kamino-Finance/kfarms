@@ -21,7 +21,7 @@ pub fn transfer_from_vault<'info>(
         authority: from_vault_authority.clone(),
     };
 
-    let cpi_ctx = CpiContext::new(token_program.clone(), cpi_transfer_accounts).with_signer(signer);
+    let cpi_ctx = CpiContext::new(*token_program.key, cpi_transfer_accounts).with_signer(signer);
     token::transfer(cpi_ctx, amount)
 }
 
@@ -42,7 +42,7 @@ pub fn transfer_2022_from_vault<'info>(
         mint: mint.clone(),
     };
 
-    let cpi_ctx = CpiContext::new(token_program.clone(), cpi_transfer_accounts).with_signer(signer);
+    let cpi_ctx = CpiContext::new(*token_program.key, cpi_transfer_accounts).with_signer(signer);
     anchor_spl::token_2022::transfer_checked(cpi_ctx, amount, mint_decimals(mint)?)
 }
 
@@ -58,7 +58,7 @@ pub fn transfer_from_user<'info>(
         to: to.clone(),
         authority: authority.clone(),
     };
-    let cpi_ctx = CpiContext::new(token_program.clone(), cpi_transfer_accounts);
+    let cpi_ctx = CpiContext::new(*token_program.key, cpi_transfer_accounts);
 
     let result = token::transfer(cpi_ctx, amount);
     msg!("Transferred {:?}", result);
