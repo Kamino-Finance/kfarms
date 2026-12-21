@@ -30,7 +30,7 @@ pub struct InitializeGlobalConfig<'info> {
         seeds = [BASE_SEED_TREASURY_VAULTS_AUTHORITY, global_config.key().as_ref()],
         bump,
     )]
-    pub treasury_vaults_authority: AccountInfo<'info>,
+    pub treasury_vaults_authority: UncheckedAccount<'info>,
 
     system_program: Program<'info, System>,
 }

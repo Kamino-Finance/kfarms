@@ -32,7 +32,7 @@ pub fn process(ctx: Context<SetStakeDelegated>, new_stake: u64) -> Result<()> {
 
     msg!(
         "SetStakeDelegated: prev:{} -> new:{} ts:{}",
-        user_state.active_stake_scaled,
+        user_state.active_stake_scaled(),
         new_stake,
         TimeUnit::now_from_clock(time_unit, &Clock::get()?),
     );

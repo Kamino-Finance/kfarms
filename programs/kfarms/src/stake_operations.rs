@@ -160,7 +160,7 @@ pub struct UserStake {
 }
 
 pub trait UserStakeAccessor {
-    fn get_accessor(&mut self) -> UserStakeAbstract<Self>
+    fn get_accessor(&mut self) -> UserStakeAbstract<'_, Self>
     where
         Self: Sized;
     fn update(&mut self, abstract_val: UserStake)
@@ -207,7 +207,7 @@ pub struct FarmStake {
 }
 
 pub trait FarmStakeAccessor {
-    fn get_accessor(&mut self) -> FarmStakeAbstract<Self>
+    fn get_accessor(&mut self) -> FarmStakeAbstract<'_, Self>
     where
         Self: Sized;
     fn update(&mut self, abstract_val: FarmStake)

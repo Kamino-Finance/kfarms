@@ -1,6 +1,6 @@
 use anchor_lang::{
     prelude::{msg, Context, *},
-    Discriminator, Key,
+    Key,
 };
 
 use crate::{
@@ -8,7 +8,7 @@ use crate::{
     state::UserState,
     types::{AccountLoaderState, StakeEffects, WithdrawEffects},
     utils::{
-        accessors::account_discriminator,
+        accessors::account_has_discriminator,
         constraints::check_remaining_accounts,
         consts::{BASE_SEED_USER_STATE, SIZE_USER_STATE},
         scope::load_scope_price,
@@ -21,11 +21,12 @@ pub fn process(ctx: Context<TransferOwnership>) -> Result<()> {
 
     let old_user_state = &mut ctx.accounts.old_user_state.load_mut()?;
     let old_user_state_stake = old_user_state.get_active_stake_decimal();
+   
+   
     let new_user_account_state =
-        if let Ok(UserState::DISCRIMINATOR) = account_discriminator(&ctx.accounts.new_user_state) {
-            AccountLoaderState::Initialized
-        } else {
-            AccountLoaderState::Zeroed
+        match account_has_discriminator::<UserState>(&ctx.accounts.new_user_state) {
+            Ok(true) => AccountLoaderState::Initialized,
+            Ok(false) | Err(_) => AccountLoaderState::Zeroed,
         };
     let mut new_user_state = match new_user_account_state {
         AccountLoaderState::Zeroed => ctx.accounts.new_user_state.load_init()?,
@@ -159,8 +160,8 @@ pub struct TransferOwnership<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
 
-   
-    pub new_owner: AccountInfo<'info>,
+    /// CHECK: Can be any account, will match the new user state
+    pub new_owner: UncheckedAccount<'info>,
 
     #[account(mut)]
     pub old_user_state: AccountLoader<'info, UserState>,

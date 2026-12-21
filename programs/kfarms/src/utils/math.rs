@@ -4,7 +4,8 @@ use decimal_wad::{
     rate::U128,
 };
 
-#[allow(clippy::assign_op_pattern)]
+
+#[allow(clippy::assign_op_pattern, clippy::manual_div_ceil)]
 mod big_ints {
     use uint::construct_uint;
     construct_uint! {pub struct U256(4);}

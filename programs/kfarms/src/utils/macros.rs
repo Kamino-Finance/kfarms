@@ -16,7 +16,7 @@ macro_rules! gen_signer_seeds_two {
     };
 }
 
-#[cfg(target_arch = "bpf")]
+#[cfg(target_os = "solana")]
 #[macro_export]
 macro_rules! xmsg {
     ($($arg:tt)*) => {{
@@ -24,7 +24,7 @@ macro_rules! xmsg {
     }};
 }
 
-#[cfg(not(target_arch = "bpf"))]
+#[cfg(not(target_os = "solana"))]
 #[macro_export]
 macro_rules! xmsg {
     ($($arg:tt)*) => {{
@@ -32,7 +32,7 @@ macro_rules! xmsg {
     }};
 }
 
-#[cfg(target_arch = "bpf")]
+#[cfg(target_os = "solana")]
 #[macro_export]
 macro_rules! dbg_msg {
    
@@ -58,7 +58,7 @@ macro_rules! dbg_msg {
     };
 }
 
-#[cfg(not(target_arch = "bpf"))]
+#[cfg(not(target_os = "solana"))]
 #[macro_export]
 macro_rules! dbg_msg {
    

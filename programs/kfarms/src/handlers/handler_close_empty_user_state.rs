@@ -9,17 +9,17 @@ pub fn process(ctx: Context<CloseEmptyUserState>) -> Result<()> {
     let farm_state = &ctx.accounts.farm_state.load()?;
 
     require_eq!(
-        user_state.active_stake_scaled,
+        user_state.active_stake_scaled(),
         0,
         FarmError::CannotCloseUserStateStakeNonZero
     );
     require_eq!(
-        user_state.pending_withdrawal_unstake_scaled,
+        user_state.pending_withdrawal_unstake_scaled(),
         0,
         FarmError::CannotCloseUserStatePendingUnstakes
     );
     require_eq!(
-        user_state.pending_deposit_stake_scaled,
+        user_state.pending_deposit_stake_scaled(),
         0,
         FarmError::CannotCloseUserStatePendingDeposits
     );
@@ -82,9 +82,10 @@ pub struct CloseEmptyUserState<'info> {
 
 
 
+
     /// CHECK: This account is validated in the handler logic
     #[account(mut)]
-    pub rent_receiver: AccountInfo<'info>,
+    pub rent_receiver: UncheckedAccount<'info>,
 
     pub system_program: Program<'info, System>,
 }

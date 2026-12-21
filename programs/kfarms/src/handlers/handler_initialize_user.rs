@@ -70,10 +70,10 @@ pub struct InitializeUser<'info> {
     pub payer: Signer<'info>,
 
     /// CHECK: This is the owner of the delegatee in case of delegated farms or user itself
-    pub owner: AccountInfo<'info>,
+    pub owner: UncheckedAccount<'info>,
 
     /// CHECK: This is the user_ref in case of delegated farms or the user itself
-    pub delegatee: AccountInfo<'info>,
+    pub delegatee: UncheckedAccount<'info>,
 
     #[account(init,
         seeds = [BASE_SEED_USER_STATE, farm_state.key().as_ref(), delegatee.key().as_ref()],

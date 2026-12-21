@@ -1,8 +1,10 @@
 [package]
 name = "farms"
 description = "Kamino Farms"
-version = "1.7.0"
+version = "1.8.0"
 edition = "2021"
+# The rustc of platform-tools v1.57, which builds the SBF program.
+rust-version = "1.95"
 license = "BUSL-1.1"
 publish = false
 
@@ -15,21 +17,32 @@ doctest = false
 no-entrypoint = []
 no-idl = []
 cpi = ["no-entrypoint"]
-idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build", "pod-types/idl-build"]
+# Cluster features checked by `lib.rs` (`compile_error!` if mainnet is combined with another).
+mainnet = []
+devnet = []
+localnet = []
+# cfgs that Anchor's macros check.
+anchor-debug = ["anchor-lang/anchor-debug"]
+custom-heap = []
+custom-panic = []
+no-log-ix-name = []
 
 [dependencies]
 anchor-lang = { workspace = true, features = ["init-if-needed"] }
 anchor-spl.workspace = true
-spl-token.workspace = true
 decimal-wad.workspace = true
 num-traits = "0.2"
-num-derive = "0.3"
+num-derive = "0.4"
 num_enum = "0.5.0"
 solana-security-txt = "1.1.1"
 serde = { version = "1.0.134", optional = true }
 static_assertions = "1.1.0"
-scope = { git = "https://github.com/Kamino-Finance/scope.git", package = "scope-types", branch = "anchor_0.29_idl" }
+scope = { git = "https://github.com/Kamino-Finance/scope.git", tag = "release/v0.46.0", package = "scope-types" }
 bytemuck = { version = "1.4.0", features = ["min_const_generics", "derive"] }
+pod-types = { git = "https://github.com/Kamino-Finance/kutils.git", tag = "pod-types-v0.3.0" }
 uint = "0.9.5"
 
 
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

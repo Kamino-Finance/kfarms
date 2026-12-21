@@ -83,10 +83,10 @@ pub struct InitializeReward<'info> {
     pub reward_treasury_vault: Box<InterfaceAccount<'info, TokenAccountInterface>>,
 
     /// CHECK: authority
-    pub farm_vaults_authority: AccountInfo<'info>,
+    pub farm_vaults_authority: UncheckedAccount<'info>,
 
     /// CHECK: authority
-    pub treasury_vaults_authority: AccountInfo<'info>,
+    pub treasury_vaults_authority: UncheckedAccount<'info>,
 
     pub token_program: Interface<'info, TokenInterface>,
 
